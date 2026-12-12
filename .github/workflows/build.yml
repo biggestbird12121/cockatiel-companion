@@ -4,9 +4,6 @@ on: [pull_request, push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: FOLDER
     steps:
       - name: checkout repository
         uses: actions/checkout@v6
@@ -15,12 +12,22 @@ jobs:
         with:
           java-version: '25'
           distribution: 'microsoft'
-      - name: make gradle wrapper executable
-        run: chmod +x ./gradlew
       - name: build
-        run: ./gradlew build
+        run: |
+          set -e
+          GRADLEW=$(find . -name gradlew -not -path './.git/*' | head -n 1)
+          if [ -z "$GRADLEW" ]; then
+            echo "No gradlew found anywhere in the repository. The project files were not uploaded."
+            ls -R | head -50
+            exit 1
+          fi
+          cd "$(dirname "$GRADLEW")"
+          chmod +x ./gradlew
+          ./gradlew build
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp build/libs/*.jar "$GITHUB_WORKSPACE/out/"
       - name: capture build artifacts
         uses: actions/upload-artifact@v7
         with:
           name: Artifacts
-          path: FOLDER/build/libs/
+          path: out/
