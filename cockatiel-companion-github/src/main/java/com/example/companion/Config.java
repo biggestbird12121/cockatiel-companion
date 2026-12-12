@@ -9,7 +9,11 @@ import java.nio.file.Path;
 
 /** Settings live in config/companion.json. Your API key goes there, never in code. */
 public class Config {
-    public String apiKey = "PASTE_YOUR_KEY_HERE";
+    public String provider = "gemini";               // "gemini" (free tier available) or "claude"
+    public String geminiApiKey = "PASTE_YOUR_GEMINI_KEY_HERE"; // from aistudio.google.com
+    public String geminiModel = "gemini-3.8-flash";  // if you get a "model not found" error, try gemini-3.6-flash
+    public boolean geminiSearch = false;             // Google Search for Gemini (may not be on the free tier)
+    public String apiKey = "PASTE_YOUR_KEY_HERE";    // Anthropic key, only used when provider is "claude"
     public String model = "claude-sonnet-5-5";
     public boolean webSearch = true;          // let Claude search the web (must be enabled in your Anthropic console)
     public boolean includeGameContext = true; // send inventory + position with each question

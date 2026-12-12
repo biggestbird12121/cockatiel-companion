@@ -89,7 +89,7 @@ public class CompanionClient implements ClientModInitializer {
                 state = State.IDLE;
                 return;
             }
-            chat("Claude: " + reply);
+            chat("Parrot: " + reply);
             state = State.SPEAKING;
             Speaker.speak(reply, () -> state = State.IDLE);
         });
