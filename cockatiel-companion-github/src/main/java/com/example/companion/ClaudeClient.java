@@ -20,8 +20,65 @@ public class ClaudeClient {
     private static final Deque<String[]> HISTORY = new ArrayDeque<>(); // {role, text}
 
     public static CompletableFuture<String> ask(String question, String gameContext) {
-        if (!"claude".equals(Config.get().provider)) return askGemini(question, gameContext);
-        return askClaude(question, gameContext);
+        String pv = Config.get().provider;
+        if ("claude".equals(pv)) return askClaude(question, gameContext);
+        if ("gemini".equals(pv)) return askGemini(question, gameContext);
+        return askOllama(question, gameContext);
+    }
+
+    // ---------------------------------------------------------------- Ollama (local, free)
+    private static CompletableFuture<String> askOllama(String question, String gameContext) {
+        Config c = Config.get();
+        JsonArray messages = new JsonArray();
+        messages.add(message("system", c.systemPrompt));
+        synchronized (HISTORY) {
+            for (String[] h : HISTORY) messages.add(message(h[0], h[1]));
+        }
+        String userText = gameContext.isBlank() ? question
+            : question + "\n\n[Game context: " + gameContext + "]";
+        messages.add(message("user", userText));
+
+        JsonObject options = new JsonObject();
+        options.addProperty("num_predict", c.ollamaMaxWords);
+        options.addProperty("num_thread", c.ollamaThreads);
+        if (!c.ollamaUseGpu) options.addProperty("num_gpu", 0); // 0 = run on the CPU only
+
+        JsonObject body = new JsonObject();
+        body.addProperty("model", c.ollamaModel);
+        body.add("messages", messages);
+        body.addProperty("stream", false);
+        body.addProperty("keep_alive", "2m"); // free the memory soon after answering
+        body.add("options", options);
+
+        HttpRequest req = HttpRequest.newBuilder(URI.create(c.ollamaUrl + "/api/chat"))
+            .header("content-type", "application/json")
+            .timeout(Duration.ofSeconds(120))
+            .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
+            .build();
+
+        return HTTP.sendAsync(req, HttpResponse.BodyHandlers.ofString()).handle((r, err) -> {
+            if (err != null) {
+                throw new RuntimeException("Can't reach Ollama. Is it installed and running? "
+                    + "Install it from ollama.com, then run: ollama pull " + c.ollamaModel);
+            }
+            if (r.statusCode() == 404) {
+                throw new RuntimeException("Ollama doesn't have the model '" + c.ollamaModel
+                    + "'. Run in a terminal: ollama pull " + c.ollamaModel);
+            }
+            if (r.statusCode() / 100 != 2) {
+                String b = r.body();
+                throw new RuntimeException("Ollama error " + r.statusCode() + ": "
+                    + (b.length() > 200 ? b.substring(0, 200) : b));
+            }
+            JsonObject root = JsonParser.parseString(r.body()).getAsJsonObject();
+            String text = "";
+            if (root.has("message") && root.getAsJsonObject("message").has("content")) {
+                text = root.getAsJsonObject("message").get("content").getAsString().trim();
+            }
+            if (text.isEmpty()) text = "(no answer)";
+            remember(question, text);
+            return text;
+        });
     }
 
     // ---------------------------------------------------------------- Google Gemini

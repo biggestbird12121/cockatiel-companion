@@ -9,7 +9,12 @@ import java.nio.file.Path;
 
 /** Settings live in config/companion.json. Your API key goes there, never in code. */
 public class Config {
-    public String provider = "gemini";               // "gemini" (free tier available) or "claude"
+    public String provider = "ollama";               // "ollama" (free, runs on your PC), "gemini" or "claude"
+    public String ollamaUrl = "http://localhost:11434";
+    public String ollamaModel = "llama3.2:3b";       // for a faster, dumber parrot try "llama3.2:1b"
+    public int ollamaThreads = 4;                    // CPU threads it may use (you have 12)
+    public boolean ollamaUseGpu = false;             // false = CPU only, so Minecraft keeps the GPU
+    public int ollamaMaxWords = 120;                 // answer length cap (tokens) to keep it quick
     public String geminiApiKey = "PASTE_YOUR_GEMINI_KEY_HERE"; // from aistudio.google.com
     public String geminiModel = "gemini-3.8-flash";  // if you get a "model not found" error, try gemini-3.6-flash
     public boolean geminiSearch = false;             // Google Search for Gemini (may not be on the free tier)
