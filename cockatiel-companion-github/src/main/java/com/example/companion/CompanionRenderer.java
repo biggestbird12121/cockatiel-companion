@@ -8,7 +8,7 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
+import org.joml.Matrix4f;
 
 import java.util.Random;
 import java.util.function.IntSupplier;
@@ -96,13 +96,13 @@ public class CompanionRenderer {
         // ---- draw
         PoseStack ps = new PoseStack();
         ps.translate(pos.x - cam.x, pos.y - cam.y + bobY(t, speed), pos.z - cam.z);
-        ps.mulPose(new Quaternionf().rotationY((float) Math.toRadians(180f - yaw)));
+        ps.mulPose(new Matrix4f().rotationY((float) Math.toRadians(180f - yaw)));
         ps.scale(-1f, -1f, 1f);
         float s = cfg.companionSize;
         ps.scale(s, s, s);
 
         Identifier tex = a.blink() ? TEX_BLINK : TEX;
-        collector.submitCustomGeometry(ps, RenderTypes.entityCutoutNoCull(tex), (pose, buffer) -> {
+        collector.submitCustomGeometry(ps, RenderTypes.entityCutout(tex), (pose, buffer) -> {
             PoseStack inner = new PoseStack();
             inner.last().set(pose);
             apply(a);

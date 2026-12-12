@@ -44,7 +44,7 @@ public class CompanionClient implements ClientModInitializer {
         if (mc.player == null) return;
         boolean down = talkKey.isDown();
 
-        if (down && !wasDown && state == State.IDLE && mc.screen == null) {
+        if (down && !wasDown && state == State.IDLE && mc.gui.screen() == null) {
             Speaker.stop();
             if (listener.start()) state = State.LISTENING;
             else chat("Couldn't open your microphone.");

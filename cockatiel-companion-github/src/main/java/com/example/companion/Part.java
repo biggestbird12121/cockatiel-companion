@@ -2,7 +2,7 @@ package com.example.companion;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import org.joml.Quaternionf;
+import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +30,7 @@ public class Part {
         s.pushPose();
         s.translate(px / 16f, py / 16f, pz / 16f);
         if (pitch != 0 || yaw != 0 || roll != 0) {
-            s.mulPose(new Quaternionf().rotationZYX(roll, yaw, pitch));
+            s.mulPose(new Matrix4f().rotationZYX(roll, yaw, pitch));
         }
         PoseStack.Pose pose = s.last();
         for (float[] b : boxes) emit(vc, pose, b);
