@@ -1,0 +1,94 @@
+package com.example.companion;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.concurrent.CompletableFuture;
+
+/** Talks to the Anthropic Messages API. Runs async so the game never freezes. */
+public class ClaudeClient {
+    private static final HttpClient HTTP = HttpClient.newHttpClient();
+    private static final Deque<String[]> HISTORY = new ArrayDeque<>(); // {role, text}
+
+    public static CompletableFuture<String> ask(String question, String gameContext) {
+        Config c = Config.get();
+        if (c.apiKey == null || c.apiKey.isBlank() || c.apiKey.startsWith("PASTE")) {
+            return CompletableFuture.failedFuture(
+                new IllegalStateException("Add your API key to config/companion.json"));
+        }
+
+        JsonArray messages = new JsonArray();
+        synchronized (HISTORY) {
+            for (String[] h : HISTORY) messages.add(message(h[0], h[1]));
+        }
+        String userText = gameContext.isBlank() ? question
+            : question + "\n\n[Game context: " + gameContext + "]";
+        messages.add(message("user", userText));
+
+        JsonObject body = new JsonObject();
+        body.addProperty("model", c.model);
+        body.addProperty("max_tokens", 400);
+        body.addProperty("system", c.systemPrompt);
+        body.add("messages", messages);
+        if (c.webSearch) {
+            JsonObject tool = new JsonObject();
+            tool.addProperty("type", "web_search_20250305");
+            tool.addProperty("name", "web_search");
+            tool.addProperty("max_uses", 3);
+            JsonArray tools = new JsonArray();
+            tools.add(tool);
+            body.add("tools", tools);
+        }
+
+        HttpRequest req = HttpRequest.newBuilder(URI.create("https://api.anthropic.com/v1/messages"))
+            .header("content-type", "application/json")
+            .header("x-api-key", c.apiKey)
+            .header("anthropic-version", "2023-06-01")
+            .timeout(Duration.ofSeconds(60))
+            .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
+            .build();
+
+        return HTTP.sendAsync(req, HttpResponse.BodyHandlers.ofString()).thenApply(r -> {
+            if (r.statusCode() / 100 != 2) {
+                String b = r.body();
+                throw new RuntimeException("API error " + r.statusCode() + ": "
+                    + (b.length() > 200 ? b.substring(0, 200) : b));
+            }
+            StringBuilder out = new StringBuilder();
+            for (JsonElement el : JsonParser.parseString(r.body()).getAsJsonObject().getAsJsonArray("content")) {
+                JsonObject block = el.getAsJsonObject();
+                if (block.has("type") && "text".equals(block.get("type").getAsString())) {
+                    out.append(block.get("text").getAsString());
+                }
+            }
+            String text = out.toString().trim();
+            if (text.isEmpty()) text = "(no answer)";
+            remember(question, text);
+            return text;
+        });
+    }
+
+    private static JsonObject message(String role, String text) {
+        JsonObject m = new JsonObject();
+        m.addProperty("role", role);
+        m.addProperty("content", text);
+        return m;
+    }
+
+    private static void remember(String q, String a) {
+        synchronized (HISTORY) {
+            HISTORY.addLast(new String[]{"user", q});
+            HISTORY.addLast(new String[]{"assistant", a});
+            while (HISTORY.size() > 6) { HISTORY.removeFirst(); HISTORY.removeFirst(); }
+        }
+    }
+}
